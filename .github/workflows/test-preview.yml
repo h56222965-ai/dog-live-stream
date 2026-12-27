@@ -1,4 +1,4 @@
-name: Generate 15s Preview Video
+name: Generate 60s Parallel Preview (VO + ASMR)
 
 on:
   workflow_dispatch:
@@ -19,19 +19,14 @@ jobs:
         run: |
           sudo apt-get update -qq
           sudo apt-get install -y -qq ffmpeg
-          pip install -q numpy opencv-python-headless
+          pip install -q numpy opencv-python-headless edge-tts
 
-      - name: Render 15s test_untangle.mp4
+      - name: Render 60s parallel preview (5 x 12s chunks)
         run: |
-          python3 untangle_engine.py 15 | ffmpeg -y -hide_banner -loglevel warning \
-            -f rawvideo -pix_fmt bgr24 -s 1280x720 -r 24 -i - \
-            -f lavfi -i "anoisesrc=color=pink:amplitude=0.04:sample_rate=44100" \
-            -af "lowpass=f=600,highpass=f=80" \
-            -c:v libx264 -preset veryfast -pix_fmt yuv420p \
-            -c:a aac -b:a 128k -shortest test_untangle.mp4
+          python3 untangle_parallel.py 0 12 preview_vo_asmr.mp4
 
       - name: Upload preview video
         uses: actions/upload-artifact@v4
         with:
-          name: test_untangle
-          path: test_untangle.mp4
+          name: preview_vo_asmr
+          path: preview_vo_asmr.mp4
