@@ -1,0 +1,38 @@
+name: Daily 4-Hour Dog Coat Stream
+
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: '0 14 * * *'
+
+jobs:
+  stream:
+    runs-on: ubuntu-latest
+    timeout-minutes: 255
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install FFmpeg & Python deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          pip install -q numpy opencv-python-headless
+
+      - name: Stream 4-Hour Episode to YouTube Live
+        env:
+          STREAM_KEY: ${{ secrets.YOUTUBE_STREAM_KEY }}
+        run: |
+          python3 untangle_engine.py 14400 | ffmpeg -hide_banner -loglevel warning \
+            -f rawvideo -pix_fmt bgr24 -s 1280x720 -r 24 -i - \
+            -f lavfi -i "anoisesrc=color=pink:amplitude=0.04:sample_rate=44100" \
+            -af "lowpass=f=600,highpass=f=80" \
+            -c:v libx264 -preset veryfast -b:v 2200k -maxrate 2200k -bufsize 4400k \
+            -pix_fmt yuv420p -g 48 -r 24 \
+            -c:a aac -b:a 128k -ar 44100 \
+            -shortest -f flv "rtmp://a.rtmp.youtube.com/live2/${STREAM_KEY}"
