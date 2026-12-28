@@ -1,0 +1,96 @@
+name: Render DAY 1 Dog Discipline v2 (PyCairo + Sound Design)
+
+on:
+  workflow_dispatch:
+    inputs:
+      films:
+        description: 'Number of 60s films (1 = 1 min preview, 10 = 10 min episode)'
+        required: true
+        default: '1'
+      parts:
+        description: 'Parallel video chunks per film'
+        required: true
+        default: '4'
+      name:
+        description: 'Output MP4 base name'
+        required: true
+        default: 'dog-day1'
+
+jobs:
+  plan:
+    runs-on: ubuntu-latest
+    outputs:
+      amatrix: ${{ steps.p.outputs.amatrix }}
+      vmatrix: ${{ steps.p.outputs.vmatrix }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: p
+        run: python3 scripts/discipline_dog.py plan --films "${{ inputs.films }}" --parts "${{ inputs.parts }}"
+
+  audio:
+    needs: plan
+    runs-on: ubuntu-latest
+    strategy:
+      matrix: ${{ fromJson(needs.plan.outputs.amatrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install audio dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg espeak-ng python3-numpy
+          pip install -q edge-tts
+      - name: Build audio for film ${{ matrix.film }}
+        run: python3 scripts/discipline_dog.py audio --film "${{ matrix.film }}" --out "build/audio_${{ matrix.film }}.wav"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: audio-${{ matrix.film }}
+          path: build/audio_${{ matrix.film }}.wav
+
+  video:
+    needs: plan
+    runs-on: ubuntu-latest
+    strategy:
+      matrix: ${{ fromJson(needs.plan.outputs.vmatrix) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install video dependencies
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg python3-cairo python3-numpy fonts-comic-neue fonts-quicksand
+      - name: Render video film ${{ matrix.film }} part ${{ matrix.part }}
+        run: |
+          python3 scripts/discipline_dog.py video \
+            --film "${{ matrix.film }}" \
+            --part "${{ matrix.part }}" \
+            --parts "${{ inputs.parts }}" \
+            --out "build/video_${{ matrix.film }}_${{ matrix.part }}.mp4"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: video-${{ matrix.film }}-${{ matrix.part }}
+          path: build/video_${{ matrix.film }}_${{ matrix.part }}.mp4
+
+  assemble:
+    needs: [audio, video]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install FFmpeg
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+      - name: Download all rendered artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: build
+          merge-multiple: true
+      - name: Assemble final episode
+        run: |
+          python3 scripts/discipline_dog.py assemble \
+            --films "${{ inputs.films }}" \
+            --parts "${{ inputs.parts }}" \
+            --name "${{ inputs.name }}"
+      - name: Upload final MP4
+        uses: actions/upload-artifact@v4
+        with:
+          name: ${{ inputs.name }}
+          path: out/${{ inputs.name }}.mp4
