@@ -1,19 +1,23 @@
 #!/usr/bin/env python3
 # -*- coding: utf-8 -*-
 """
-discipline_dog.py v3  -  "DAY 1: A Good Boy's Promise" (Cinematic Multi-Shot Edition)
+discipline_dog_ep1.py  -  "HE STOPPED." (Why Your Dog Stopped Waiting For You.)
+10-Minute Cinematic Multi-Shot Pipeline (10 chapters x 60s = 600s / 10:00).
 
-Upgrades over v2:
-- 5 dynamic cinematic shots in the bedroom (no more static 29s hold):
-  Shot 1 (00.0 - 05.5): Wide bedroom establishing shot (moon, clear bed, boy, dog)
-  Shot 2 (05.5 - 10.5): Close-up on the loyal dog waiting with the leash
-  Shot 3 (10.5 - 15.0): Close-up on the glowing red 5:00 alarm + blanket pull
-  Shot 4 (15.0 - 22.8): Low-angle looming red shadow whisper ("you're tired.")
-  Shot 5 (22.8 - 29.0): Tight emotional reaction cut between shadow & dog tilting head
-- Clearer bedroom lighting & textures: moonlight rim-light on bed/sleeper/floor, subtle grain.
-- Natural leash (no pacifier loop), cleaner grit expression, separated grooming composition.
-- Layered eerie ghost/shadow voice (pitch-shifted + whispered echo) + alarm ducking under whispers.
-- 100% PyCairo compatible (uses curve_to only, zero quad_curve_to).
+Architecture:
+- Uses the proven PyCairo vector + IK character engine, 5-shot bedroom choreography,
+  moonlight rim-light, film grain texture, and 3-layer eerie ghost whisper audio.
+- Each film index (0..9) advances the story arc:
+    0 (DAY 1)  : Promise broken ("You're tired.")
+    1 (DAY 2)  : Second excuse ("Just ten minutes.")
+    2 (DAY 7)  : Hope fading, dog sits closer to door ("He's fine.")
+    3 (DAY 15) : Quiet distance, slower tail wag ("Tomorrow.")
+    4 (DAY 30) : THE TURNING POINT - dog stops asking, empty leash on floor
+    5 (DAY 31) : Breaking the spell - waking up, first step ("Too late.")
+    6 (DAY 35) : Small victory - One lamp post ("Give up.")
+    7 (DAY 41) : Heavy rain relapse test ("Rest. You earned it.")
+    8 (DAY 42) : Dawn & grooming restoration ("Stay.")
+    9 (DAY 43) : Finale - Loyalty Restored ("LOYALTY")
 """
 from __future__ import annotations
 
@@ -45,23 +49,20 @@ ROOT = Path(__file__).resolve().parent.parent
 BUILD = ROOT / "build"
 OUT = ROOT / "out"
 
-# palette (linear 0..1 RGB)
 INK = (0.045, 0.04, 0.055)
 CREAM = (0.965, 0.925, 0.84)
 CREAM_D = (0.78, 0.725, 0.63)
 RED = (0.90, 0.12, 0.14)
-RED_D = (0.48, 0.03, 0.06)
 TAN = (0.78, 0.58, 0.38)
 TAN_D = (0.58, 0.40, 0.25)
 HAIR = (0.16, 0.11, 0.095)
 SHOE = (0.12, 0.11, 0.13)
 SHORTS = (0.18, 0.18, 0.24)
-FURN = (0.15, 0.15, 0.21)        # lifted slightly so bed/table read clearly
-FURN_LINE = (0.50, 0.52, 0.66)   # crisp moonlight rim outline
+FURN = (0.15, 0.15, 0.21)
+FURN_LINE = (0.50, 0.52, 0.66)
 WALL_TOP = (0.09, 0.10, 0.15)
 WALL_BOT = (0.05, 0.055, 0.085)
 
-# timeline (seconds)
 T_ALARM_ON = 9.5
 T_HEART_ON, T_HEART_OFF = 14.6, 29.6
 T_SHADOW_IN = 15.0
@@ -71,10 +72,39 @@ T_SUN = 45.0
 T_TITLE0, T_TITLE1 = 53.0, 54.0
 RUN_CAD = 1.45
 RUN_SPEED = 640.0
-WHISPERS = [
-    (16.6, "you're tired.", (730, 155)),
-    (21.8, "tomorrow.", (785, 225)),
-    (26.2, "tomorrow...", (755, 165)),
+
+# 10-Chapter Story Arc Definitions
+CHAPTERS = [
+    dict(day=1,  shirt=(0.27, 0.33, 0.48), coat=CREAM,
+         whispers=[(16.6, "you're tired."), (21.8, "tomorrow."), (26.2, "tomorrow...")],
+         title=("DAY 1.", "He brought the leash.", "You chose the pillow.")),
+    dict(day=2,  shirt=(0.29, 0.31, 0.46), coat=CREAM,
+         whispers=[(16.6, "just ten minutes."), (21.8, "not tonight."), (26.2, "sleep...")],
+         title=("DAY 2.", "Five more minutes.", "Becomes another day.")),
+    dict(day=7,  shirt=(0.34, 0.29, 0.38), coat=(0.94, 0.87, 0.74),
+         whispers=[(16.6, "he's fine."), (21.8, "he'll wait."), (26.2, "tomorrow.")],
+         title=("DAY 7.", "He still waits by the bed.", "His tail moves slower.")),
+    dict(day=15, shirt=(0.38, 0.28, 0.32), coat=(0.94, 0.87, 0.74),
+         whispers=[(16.6, "he forgot."), (21.8, "stay warm."), (26.2, "rest.")],
+         title=("DAY 15.", "You didn't notice the silence.", "He did.")),
+    dict(day=30, shirt=(0.22, 0.22, 0.28), coat=(0.88, 0.85, 0.82), empty_leash=True,
+         whispers=[(16.6, "he stopped."), (21.8, "you're too late."), (26.2, "let him sleep.")],
+         title=("HE STOPPED.", "One day, he stopped asking.", "That was the warning.")),
+    dict(day=31, shirt=(0.26, 0.36, 0.44), coat=CREAM,
+         whispers=[(16.6, "don't bother."), (21.8, "you'll quit."), (26.2, "tomorrow.")],
+         title=("DAY 31.", "Pick up the leash anyway.", "Even when it hurts.")),
+    dict(day=35, shirt=(0.28, 0.42, 0.38), coat=CREAM,
+         whispers=[(16.6, "it's too far."), (21.8, "turn back."), (26.2, "stop.")],
+         title=("ONE LAMP POST.", "Start smaller than your excuse.", "Just one step.")),
+    dict(day=41, shirt=(0.42, 0.30, 0.30), coat=(0.94, 0.87, 0.74),
+         whispers=[(16.6, "you earned it."), (21.8, "rest today."), (26.2, "i know.")],
+         title=("DAY 41.", "Rest when you're done.", "Not before you start.")),
+    dict(day=42, shirt=(0.27, 0.35, 0.46), coat=CREAM,
+         whispers=[(16.6, "stay."), (21.8, "look at him."), (26.2, "never again.")],
+         title=("HE WAITS.", "He never gave up on you.", "Don't give up on him.")),
+    dict(day=43, shirt=(0.25, 0.38, 0.48), coat=CREAM,
+         whispers=[(16.6, "tomorrow?"), (21.8, "no."), (26.2, "today.")],
+         title=("LOYALTY", "Motivation gets you started.", "Loyalty keeps you going.")),
 ]
 
 # ----------------------------------------------------------------------------- math
@@ -167,7 +197,6 @@ def vignette(ctx, strength=0.50):
     ctx.fill()
 
 def subtle_grain(ctx, boil, alpha=0.045):
-    """Lightweight deterministic film-grain texture so dark walls look painted, not flat."""
     col(ctx, (1, 1, 1), alpha)
     for i in range(95):
         gx = h01(boil, i, 11) * W
@@ -351,7 +380,6 @@ def _mouth(ctx, F):
         ctx.line_to(gx + 10, 32)
         ctx.stroke()
     elif kind == "grit":
-        # Clean determined clenched-jaw expression (no buck-tooth look)
         rrect(ctx, gx - 14, 27, 28, 9, 4)
         col(ctx, (0.97, 0.97, 0.95))
         ctx.fill_preserve()
@@ -532,7 +560,7 @@ def dog(ctx, x, y, s=1.0, facing=1, mode="stand", t=0.0, tilt=0.0, perk=0.0, wag
                 ((-56, -74), -0.3 + 0.9 * math.sin(phi + 2.6), 0.3 + 0.9 * max(0, -math.cos(phi + 2.6)), 38, 36, coat)]
         tail_base, tail_a = (-80, -122), 0.75
         collar = (70, -114)
-    else:  # sit (slightly wider, natural seated silhouette)
+    else:
         HC, piv = (66, -192), (40, -158)
         body = None
         tail_base, tail_a = (-78, -32), 0.35
@@ -572,7 +600,7 @@ def dog(ctx, x, y, s=1.0, facing=1, mode="stand", t=0.0, tilt=0.0, perk=0.0, wag
         fill_ink(ctx, coat, 4.4)
         ell(ctx, -6, -6, 28, 9)
         fill_ink(ctx, CREAM_D, 3.2)
-        ell(ctx, 4, -108, 72, 42, -0.82)  # more natural angled chest/back
+        ell(ctx, 4, -108, 72, 42, -0.82)
         fill_ink(ctx, coat, 4.4)
         limb(ctx, (40, -90), (42, -48), (42, -8), 15, fill=coat, ol=3.2)
         ell(ctx, 48, -5, 15, 8)
@@ -656,10 +684,20 @@ def dog(ctx, x, y, s=1.0, facing=1, mode="stand", t=0.0, tilt=0.0, perk=0.0, wag
         anchors["back"] = back
     return anchors
 
-def leash_on_floor(ctx, mouth, floor_y, facing, t, lw=6.5):
-    """Natural leather leash drooping cleanly from the dog's mouth to the floor (no pacifier ring)."""
+def leash_on_floor(ctx, mouth, floor_y, facing, t, lw=6.5, empty=False):
     mx, my = mouth
     f = facing
+    if empty:
+        # Empty coiled leash resting on floor alone (DAY 30 turning point!)
+        col(ctx, INK)
+        ctx.set_line_width(lw + 4.5)
+        ctx.move_to(mx - 40, floor_y - 4)
+        ctx.curve_to(mx + 20, floor_y - 26, mx + 90, floor_y - 10, mx + 120, floor_y - 4)
+        ctx.stroke()
+        col(ctx, TAN)
+        ctx.set_line_width(lw)
+        ctx.stroke()
+        return
     ex, ey = mx + 128 * f, floor_y - lw * 0.5 - 1
     pts = [(mx, my), (mx + 8 * f, my + 0.72 * (ey - my)), (ex - 52 * f, ey), (ex, ey)]
     for c, w in ((INK, lw + 4.5), (TAN, lw)):
@@ -909,24 +947,18 @@ def shadow_fig(ctx, t, bx, by, k, talk):
 
 # ----------------------------------------------------------------------------- camera choreography
 def bedroom_camera(t):
-    """Returns (cx, cy, zoom) for 5 distinct cinematic shots across 0..29s."""
     if t < 5.5:
-        # Shot 1: Wide bedroom establishing shot
         return (640.0, 390.0, lerp(1.00, 1.04, t / 5.5))
     elif t < 10.5:
-        # Shot 2: Close-up on the loyal dog waiting with leash
         u = (t - 5.5) / 5.0
         return (430.0, 445.0, lerp(1.75, 1.88, u))
     elif t < 15.0:
-        # Shot 3: Alarm clock & bed sleeper close-up
         u = (t - 10.5) / 4.5
         return (860.0, 420.0, lerp(1.48, 1.56, u))
     elif t < 22.8:
-        # Shot 4: Low-angle looming red shadow over the bed
         u = (t - 15.0) / 7.8
         return (885.0, 340.0, lerp(1.22, 1.32, u))
     else:
-        # Shot 5: Dog hopeful reaction close-up (pull back slightly for final tension)
         u = (t - 22.8) / 6.2
         return (545.0, 415.0, lerp(1.42, 1.18, u))
 
@@ -939,7 +971,6 @@ def sc_bedroom(ctx, t, film):
     ctx.scale(z, z)
     ctx.translate(-cx, -cy)
 
-    # wall + wood baseboard + subtle texture
     g = cairo.LinearGradient(0, 0, 0, 560)
     g.add_color_stop_rgb(0, *WALL_TOP)
     g.add_color_stop_rgb(1, *WALL_BOT)
@@ -953,7 +984,6 @@ def sc_bedroom(ctx, t, film):
     ctx.rectangle(-160, 560, W + 320, H - 560 + 200)
     ctx.fill()
 
-    # baseboard & floorboards for clear room depth
     rrect(ctx, -160, 540, W + 320, 20, 2)
     col(ctx, (0.12, 0.12, 0.17), 0.9)
     ctx.fill()
@@ -961,7 +991,6 @@ def sc_bedroom(ctx, t, film):
     hand_line(ctx, -140, 608, W + 140, 609, 12, boil, amp=1.4, lw=1.8, alpha=0.28)
     hand_line(ctx, -140, 665, W + 140, 664, 13, boil, amp=1.6, lw=1.8, alpha=0.18)
 
-    # window + bright moonlight shaft
     window_moon(ctx, 110, 70, 240, 270, t)
     g = cairo.LinearGradient(230, 340, 460, 560)
     g.add_color_stop_rgba(0, 0.50, 0.65, 1.0, 0.22)
@@ -974,24 +1003,21 @@ def sc_bedroom(ctx, t, film):
     ctx.close_path()
     ctx.fill()
 
-    # framed minimalist poster on wall (room storytelling detail)
     rrect(ctx, 470, 120, 110, 145, 5)
     fill_ink(ctx, (0.11, 0.11, 0.16), 3.0, ink=FURN_LINE)
     ell(ctx, 525, 192, 22, 22)
     col(ctx, (0.28, 0.30, 0.42), 0.7)
     ctx.fill()
 
-    # shadow figure behind bed
     k = sstep(T_SHADOW_IN, T_SHADOW_IN + 2.0, t) * (1 - sstep(28.4, 29.0, t))
     talk = 0.0
-    for tw, _txt, _pos in WHISPERS:
+    for tw, _txt in film["whispers"]:
         if tw <= t < tw + 1.8:
             talk = 0.5 + 0.5 * math.sin(t * 19)
     pulse = heart_pulse(t)
     if k > 0.01:
         shadow_fig(ctx, t, 930, 505, k, talk)
 
-    # bedside table + glowing 5:00 clock
     rrect(ctx, 560, 432, 132, 128, 8)
     fill_ink(ctx, FURN, 3.2, ink=FURN_LINE)
     rrect(ctx, 574, 448, 104, 38, 6)
@@ -1004,17 +1030,17 @@ def sc_bedroom(ctx, t, film):
     ringing = t >= T_ALARM_ON
     alarm_clock(ctx, 626, 432, 1.0, t, ringing, False, 0.85 + 0.15 * math.sin(t * 6) * (1 if ringing else 0.2))
 
-    # loyal dog + natural leather leash
     hope = sstep(T_SHADOW_IN + 0.5, T_SHADOW_IN + 2.0, t)
     tilt = 0.03 * math.sin(t * 0.7) + 0.26 * hope * (0.8 + 0.2 * math.sin(t * 1.7))
     wag = 0.34 * (1 - sstep(11, 14, t)) + 0.12 * sstep(15.5, 17, t) * (1 - sstep(28, 29, t))
+    if film["empty_leash"]:
+        wag = 0.02
     blink = (t % 3.4) < 0.12
-    a = dog(ctx, 392, 560, 1.0, 1, mode="stand", t=t, tilt=tilt, perk=0.55 * hope, wag_amp=wag,
-            wag_rate=7.5, eye="happy" if blink else ("hope" if hope > 0.3 else "open"), hope=hope,
-            coat=film["coat"])
-    leash_on_floor(ctx, a["mouth"], 560, 1, t)
+    a = dog(ctx, 392, 560, 1.0, 1, mode="sit" if film["empty_leash"] else "stand", t=t, tilt=tilt,
+            perk=0.55 * hope, wag_amp=wag, wag_rate=7.5,
+            eye="happy" if blink else ("hope" if hope > 0.3 else "open"), hope=hope, coat=film["coat"])
+    leash_on_floor(ctx, a["mouth"], 560, 1, t, empty=film["empty_leash"])
 
-    # clear bed frame, pillow, blanket & visible sleeper
     rrect(ctx, 724, 470, 500, 48, 10)
     fill_ink(ctx, FURN, 3.4, ink=FURN_LINE)
     for lx in (744, 1190):
@@ -1060,7 +1086,6 @@ def sc_bedroom(ctx, t, film):
         draw_text(ctx, "z", 1150 + i * 24 + u * 18, 370 - u * 70 - i * 18, 22 + i * 8,
                   (0.84, 0.88, 1.0), align="center", alpha=(1 - u) * 0.8 * (1 - cover), font=HAND_FONT)
 
-    # spotlight + dust motes
     sp = sstep(14.5, 16.5, t) * (1 - sstep(28.4, 29.0, t))
     if sp > 0.01:
         g = cairo.LinearGradient(0, 0, 0, 560)
@@ -1081,8 +1106,7 @@ def sc_bedroom(ctx, t, film):
         dust(ctx, t, 32, (210, 40, 600, 570), 46, (1, 0.95, 0.8), 0.78 * sp, spot=(398, 330, 230))
     ctx.restore()
 
-    # whisper captions (drawn in screen space so they stay crisp across camera cuts!)
-    for tw, txt, _pos in WHISPERS:
+    for tw, txt in film["whispers"]:
         tt = t - tw
         if 0 <= tt < 3.2:
             al = (1 - sstep(2.4, 3.2, tt)) * k
@@ -1352,7 +1376,6 @@ def sc_sunrise(ctx, t, film):
         ctx.curve_to(gx + 2, gyy - 10, gx + 6, gyy - 18, gx + 10 + 5 * math.sin(tt * 1.4 + i), gyy - 24)
         ctx.stroke()
 
-    # Well-separated grooming composition (boy clearly facing & brushing the dog)
     ox, dx = 468, 720
     gyo, gyd = ground_y(ox) + 2, ground_y(dx) + 2
     brush_u = lerp(-0.5, 0.35, 0.5 + 0.5 * math.sin(tt * 3.0))
@@ -1407,9 +1430,9 @@ def sc_title(ctx, t, film):
     glow(ctx, 640, 330, 620, (1.0, 0.95, 0.85), 0.07)
     dust(ctx, t, 71, (0, 0, W, H), 50, (1, 0.95, 0.88), 0.45, spot=(640, 330, 520))
     u = sstep(0.0, 0.7, tt)
-    draw_text(ctx, title, 640, 330, 190, CREAM, align="center", alpha=u, reveal=seg(tt, 0.0, 0.8),
+    draw_text(ctx, title, 640, 330, 175, CREAM, align="center", alpha=u, reveal=seg(tt, 0.0, 0.8),
               glow_c=(1, 0.9, 0.8), glow_w=2.0)
-    wid = text_width(ctx, title, 190) * 0.5
+    wid = text_width(ctx, title, 175) * 0.5
     wavy(ctx, 640 - wid, 640 + wid, 372, 7, 60, seg(tt, 0.7, 1.5), 9, RED, phase=t * 2.4)
     draw_text(ctx, l1, 640, 468, 44, (0.9, 0.9, 0.92), align="center", reveal=seg(t, 55.0, 56.4), alpha=sstep(55.0, 55.3, t))
     draw_text(ctx, l2, 640, 528, 52, CREAM, align="center", reveal=seg(t, 57.2, 58.6), alpha=sstep(57.2, 57.5, t),
@@ -1445,27 +1468,12 @@ def render(ctx, t, film):
         ctx.rectangle(0, 0, W, H)
         ctx.fill()
 
-# ----------------------------------------------------------------------------- film variants
-SHIRTS = [(0.27, 0.33, 0.48), (0.42, 0.30, 0.30), (0.28, 0.42, 0.38)]
-COATS = [CREAM, (0.94, 0.87, 0.74), (0.90, 0.88, 0.86)]
-TITLES = [
-    ("LOYALTY", "Motivation gets you started.", "Loyalty keeps you going."),
-    ("TRUST", "Fear makes you hesitate.", "Trust makes you move."),
-    ("PATIENCE", "Talent gets you noticed.", "Patience gets you there."),
-    ("DISCIPLINE", "Mood comes and goes.", "Discipline shows up anyway."),
-]
-
-def lines_for(idx):
-    # Pure cinematic sound design + eerie shadow whispers only (no narrator VO)
-    return [
-        dict(id="s1", t=16.6, text="You're tired.", kind="shadow"),
-        dict(id="s2", t=21.8, text="Tomorrow.", kind="shadow"),
-        dict(id="s3", t=26.2, text="Tomorrow.", kind="shadow"),
-    ]
-
 def make_film(idx):
-    return dict(idx=idx, day=idx + 1, seed=1000 + idx * 37, shirt=SHIRTS[idx % len(SHIRTS)],
-                coat=COATS[idx % len(COATS)], title=TITLES[idx % len(TITLES)], lines=lines_for(idx))
+    ch = CHAPTERS[idx % len(CHAPTERS)]
+    lines = [dict(id="s%d" % (i + 1), t=tw, text=txt, kind="shadow") for i, (tw, txt) in enumerate(ch["whispers"])]
+    return dict(idx=idx, day=ch["day"], seed=1000 + idx * 37, shirt=ch["shirt"],
+                coat=ch["coat"], title=ch["title"], whispers=ch["whispers"],
+                empty_leash=ch.get("empty_leash", False), lines=lines)
 
 # ----------------------------------------------------------------------------- audio
 def run(cmd, **kw):
@@ -1629,7 +1637,6 @@ def duck_curve(voice_mono, depth=0.62, att=0.04, rel=0.35):
     gain = 1 - depth * g
     return np.interp(np.arange(len(voice_mono)), np.arange(m) * hop + hop / 2, gain).astype(np.float32)
 
-# Eerie 3-layer ghost/shadow filter (sub-bass shadow + mid whisper + airy ghost tail)
 SHADOW_AF = (
     "aresample=44100,asplit=3[a][b][c];"
     "[a]asetrate=44100*0.76,aresample=44100,atempo=1.315,lowpass=f=2200[a1];"
@@ -1694,7 +1701,7 @@ def build_audio(film, out_wav):
     voice, alarm_stem, sfx, amb, mus = Stem(n), Stem(n), Stem(n), Stem(n), Stem(n)
 
     for ln in film["lines"]:
-        clip = tts(ln["text"], ln["id"])
+        clip = tts(ln["text"], "f%d_%s" % (film["idx"], ln["id"]))
         voice.add_stereo(clip, ln["t"], 1.15)
 
     run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i",
@@ -1778,20 +1785,6 @@ def cmd_plan(a):
             fh.write("\n".join(lines) + "\n")
     print("\n".join(lines))
 
-def cmd_stills(a):
-    film = make_film(a.film)
-    outdir = Path(a.outdir)
-    outdir.mkdir(parents=True, exist_ok=True)
-    surf, ctx = _surface()
-    for ts in [float(x) for x in a.times.split(",")]:
-        ctx.save()
-        render(ctx, ts, film)
-        ctx.restore()
-        surf.flush()
-        p = outdir / ("still_f%d_%05.1fs.png" % (a.film, ts))
-        surf.write_to_png(str(p))
-        print("wrote", p)
-
 def cmd_video(a):
     film = make_film(a.film)
     f0, f1 = a.part * FILM_FRAMES // a.parts, (a.part + 1) * FILM_FRAMES // a.parts
@@ -1857,18 +1850,13 @@ def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     sub = ap.add_subparsers(dest="cmd", required=True)
     p = sub.add_parser("plan")
-    p.add_argument("--films", type=int, default=1)
-    p.add_argument("--parts", type=int, default=4)
+    p.add_argument("--films", type=int, default=10)
+    p.add_argument("--parts", type=int, default=2)
     p.set_defaults(fn=cmd_plan)
-    p = sub.add_parser("stills")
-    p.add_argument("--film", type=int, default=0)
-    p.add_argument("--times", default="3,8,12,18,25,30.2,36,48,56")
-    p.add_argument("--outdir", default="build/stills")
-    p.set_defaults(fn=cmd_stills)
     p = sub.add_parser("video")
     p.add_argument("--film", type=int, default=0)
     p.add_argument("--part", type=int, default=0)
-    p.add_argument("--parts", type=int, default=4)
+    p.add_argument("--parts", type=int, default=2)
     p.add_argument("--out", required=True)
     p.set_defaults(fn=cmd_video)
     p = sub.add_parser("audio")
@@ -1876,12 +1864,12 @@ def main():
     p.add_argument("--out", required=True)
     p.set_defaults(fn=cmd_audio)
     p = sub.add_parser("assemble")
-    p.add_argument("--films", type=int, default=1)
-    p.add_argument("--parts", type=int, default=4)
-    p.add_argument("--name", default="dog-day1")
+    p.add_argument("--films", type=int, default=10)
+    p.add_argument("--parts", type=int, default=2)
+    p.add_argument("--name", default="dog-he-stopped-10min")
     p.set_defaults(fn=cmd_assemble)
     a = ap.parse_args()
-    if a.cmd in ("stills", "video", "audio") and (cairo is None or np is None):
+    if a.cmd in ("video", "audio") and (cairo is None or np is None):
         raise SystemExit("pycairo + numpy required: sudo apt-get install -y python3-cairo python3-numpy")
     a.fn(a)
 
