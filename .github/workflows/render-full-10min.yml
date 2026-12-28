@@ -1,0 +1,58 @@
+name: Render HE STOPPED 10-Min Continuous Film
+
+on:
+  workflow_dispatch:
+    inputs:
+      fps:
+        description: 'Frames per second per chapter'
+        required: false
+        default: '24'
+
+jobs:
+  chapters:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        chapter: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - name: Install system & Python dependencies
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg libcairo2-dev pkg-config python3-dev
+          pip install numpy scipy pycairo Pillow
+      - name: Render chapter ${{ matrix.chapter }}
+        run: python engine/render_chapter.py --chapter ${{ matrix.chapter }} --fps ${{ github.event.inputs.fps || '24' }}
+      - uses: actions/upload-artifact@v4
+        with:
+          name: chapter-${{ matrix.chapter }}
+          path: output/chapters/chapter_*.mp4
+
+  assemble:
+    needs: [chapters]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - uses: actions/download-artifact@v4
+        with:
+          path: artifacts
+      - name: Concatenate all 10 chapters into one continuous 10-minute film
+        run: |
+          mkdir -p output
+          for i in 1 2 3 4 5 6 7 8 9 10; do
+            NUM=$(printf "%02d" $i)
+            echo "file '$(pwd)/artifacts/chapter-$i/chapter_$NUM.mp4'" >> concat.txt
+          done
+          ffmpeg -y -f concat -safe 0 -i concat.txt \
+            -c:v libx264 -pix_fmt yuv420p -b:v 2500k -maxrate 2800k -bufsize 5000k \
+            -c:a aac -b:a 192k \
+            output/he_stopped_full_10min.mp4
+      - uses: actions/upload-artifact@v4
+        with:
+          name: he-stopped-full-10min
+          path: output/he_stopped_full_10min.mp4
