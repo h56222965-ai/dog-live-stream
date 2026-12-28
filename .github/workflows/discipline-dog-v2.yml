@@ -37,7 +37,7 @@ jobs:
       - name: Install audio dependencies
         run: |
           sudo apt-get update -qq
-          sudo apt-get install -y -qq ffmpeg espeak-ng python3-numpy
+          sudo apt-get install -y -qq ffmpeg espeak-ng python3-cairo python3-numpy
           pip install -q edge-tts
       - name: Build audio for film ${{ matrix.film }}
         run: python3 scripts/discipline_dog.py audio --film "${{ matrix.film }}" --out "build/audio_${{ matrix.film }}.wav"
