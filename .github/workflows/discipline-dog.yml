@@ -1,0 +1,32 @@
+name: Render DAY 1 Dog Discipline Film (1 Min)
+
+on:
+  workflow_dispatch:
+
+jobs:
+  render:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install FFmpeg & Python deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          pip install -q numpy opencv-python-headless edge-tts
+
+      - name: Render 1-min cinematic film
+        run: |
+          python3 discipline_dog.py discipline_dog_1min.mp4
+
+      - name: Upload video
+        uses: actions/upload-artifact@v4
+        with:
+          name: discipline_dog_1min
+          path: discipline_dog_1min.mp4
