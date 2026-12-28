@@ -1813,6 +1813,8 @@ def build_audio(film, out_wav):
 
     # ---- voices
     for ln in film["lines"]:
+        if ln["kind"] == "narr":
+            continue
         clip = tts(ln["text"], ln["kind"], ln["id"])
         voice.add_stereo(clip, ln["t"], 1.0 if ln["kind"] == "narr" else 1.05)
 
