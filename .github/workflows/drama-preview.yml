@@ -1,0 +1,32 @@
+name: Generate 60s Heartwarming Drama Preview
+
+on:
+  workflow_dispatch:
+
+jobs:
+  drama:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout repo
+        uses: actions/checkout@v4
+
+      - name: Setup Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+
+      - name: Install FFmpeg & Python deps
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq ffmpeg
+          pip install -q numpy opencv-python-headless edge-tts
+
+      - name: Render 60s Drama Episode
+        run: |
+          python3 drama_engine.py 15 drama_preview_1min.mp4
+
+      - name: Upload drama preview
+        uses: actions/upload-artifact@v4
+        with:
+          name: drama_preview_1min
+          path: drama_preview_1min.mp4
