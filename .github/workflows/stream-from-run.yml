@@ -1,0 +1,37 @@
+name: Stream Rendered Episode to YouTube
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'GitHub Actions Run ID'
+        required: true
+        default: '52294357011'
+      artifact_name:
+        description: 'Artifact Name'
+        required: true
+        default: 'dog-he-stopped-10min'
+
+jobs:
+  stream:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
+      - name: Download rendered MP4 artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: ${{ github.event.inputs.artifact_name }}
+          run-id: ${{ github.event.inputs.run_id }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          path: video
+
+      - name: Stream to YouTube Live
+        env:
+          STREAM_KEY: ${{ secrets.YOUTUBE_STREAM_KEY }}
+        run: |
+          VIDEO=$(find video -name "*.mp4" | head -n 1)
+          echo "Streaming: $VIDEO"
+          ffmpeg -re -i "$VIDEO" \
+            -c:v copy -c:a copy \
+            -f flv "rtmp://a.rtmp.youtube.com/live2/$STREAM_KEY"
