@@ -1,0 +1,44 @@
+name: Create Lightweight Mobile Preview
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'Run ID containing he-stopped-full-10min artifact'
+        required: false
+        default: '52318720547'
+
+permissions:
+  contents: write
+
+jobs:
+  compress:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
+      - name: Download 10-min artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: he-stopped-full-10min
+          path: video
+          run-id: ${{ github.event.inputs.run_id || '52318720547' }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Compress to lightweight 480p preview
+        run: |
+          ffmpeg -y -i video/he_stopped_full_10min.mp4 \
+            -vf scale=854:480 -c:v libx264 -crf 32 -preset veryfast \
+            -c:a aac -b:a 64k -movflags +faststart \
+            video/he_stopped_mobile_preview.mp4
+          ls -lh video/he_stopped_mobile_preview.mp4
+
+      - name: Publish lightweight preview to GitHub Releases
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          TAG="mobile-preview-$(date +%Y%m%d-%H%M%S)"
+          gh release create "$TAG" video/he_stopped_mobile_preview.mp4 \
+            --title "HE STOPPED — Mobile Preview ($TAG)" \
+            --notes "Lightweight 480p version for fast mobile download/streaming."
