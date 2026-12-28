@@ -15,6 +15,8 @@ jobs:
   compress:
     runs-on: ubuntu-latest
     steps:
+      - uses: actions/checkout@v4
+
       - name: Install FFmpeg
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
 
@@ -40,5 +42,6 @@ jobs:
         run: |
           TAG="mobile-preview-$(date +%Y%m%d-%H%M%S)"
           gh release create "$TAG" video/he_stopped_mobile_preview.mp4 \
+            --repo "${{ github.repository }}" \
             --title "HE STOPPED — Mobile Preview ($TAG)" \
             --notes "Lightweight 480p version for fast mobile download/streaming."
