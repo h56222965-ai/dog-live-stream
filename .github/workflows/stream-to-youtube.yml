@@ -1,0 +1,38 @@
+name: Stream HE STOPPED 10-Min Film to YouTube
+
+on:
+  workflow_dispatch:
+    inputs:
+      run_id:
+        description: 'GitHub Run ID containing he-stopped-full-10min artifact'
+        required: false
+        default: '52318720547'
+
+jobs:
+  stream:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Install FFmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+
+      - name: Download rendered 10-min film from artifact
+        uses: actions/download-artifact@v4
+        with:
+          name: he-stopped-full-10min
+          path: video
+          run-id: ${{ github.event.inputs.run_id || '52318720547' }}
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Stream to YouTube Live
+        env:
+          STREAM_KEY: ${{ secrets.YOUTUBE_STREAM_KEY }}
+        run: |
+          if [ -z "$STREAM_KEY" ]; then
+            echo "❌ YOUTUBE_STREAM_KEY secret is not set!"
+            exit 1
+          fi
+          VIDEO_FILE="video/he_stopped_full_10min.mp4"
+          echo "🚀 Streaming $VIDEO_FILE to YouTube Live..."
+          ffmpeg -re -i "$VIDEO_FILE" \
+            -c:v copy -c:a copy \
+            -f flv "rtmp://a.rtmp.youtube.com/live2/$STREAM_KEY"
